@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ma carte Nonna</title>
+<meta name="theme-color" content="#A9492A">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="Nonna">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --terra:#A9492A; --cream:#F6EEDF; --ink:#3A2418; --muted:#6B5646; --soft:#F8E6D2; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:#EDE6DA; font-family:Inter,system-ui,sans-serif; color:var(--ink); -webkit-text-size-adjust:100%; }
+  main { max-width:420px; margin:0 auto; padding:24px 18px 40px; display:flex; flex-direction:column; gap:18px; }
+  h1 { font-family:'Playfair Display',serif; font-size:26px; margin:0; line-height:1.2; }
+  p { margin:0; line-height:1.5; }
+  .muted { color:var(--muted); font-size:14px; }
+  .brand { display:flex; justify-content:center; }
+  .brand img { height:64px; }
+  .card { background:var(--terra); color:var(--cream); border-radius:22px; padding:22px 20px; display:flex; flex-direction:column; gap:16px; box-shadow:0 14px 30px rgba(58,36,24,.28); }
+  .row { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .wordmark { width:150px; height:54px; object-fit:contain; object-position:left center; }
+  .lbl { font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:var(--soft); }
+  .big { font-family:'Playfair Display',serif; font-size:30px; font-weight:700; }
+  .stamps { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; background:rgba(246,238,223,.08); border-radius:14px; padding:14px; }
+  .stamp { aspect-ratio:1; border-radius:50%; display:flex; align-items:center; justify-content:center; border:1.5px solid rgba(246,238,223,.45); }
+  .stamp.on { background:var(--cream); border-color:var(--cream); }
+  .gift { background:var(--cream); color:var(--ink); border-radius:12px; padding:12px 14px; }
+  .gift b { color:var(--terra); }
+  form, .panel { background:#FFF9F0; border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:14px; }
+  .field { display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600; }
+  input[type=text], input[type=tel] { font:inherit; font-size:16px; font-weight:400; padding:12px; border:1.5px solid #D8C6B2; border-radius:10px; background:#fff; width:100%; }
+  .dob { display:flex; align-items:center; gap:10px; }
+  .dob input { width:72px !important; text-align:center; font-size:18px !important; }
+  .dob span { font-size:24px; font-weight:600; color:var(--muted); }
+  .tags { display:flex; flex-wrap:wrap; gap:8px; }
+  .tag { display:flex; align-items:center; gap:6px; font-weight:500; font-size:14px; border:1.5px solid #D8C6B2; border-radius:999px; padding:8px 12px; background:#fff; }
+  .check { display:flex; gap:10px; align-items:flex-start; font-size:13px; line-height:1.45; }
+  .check input { margin-top:2px; width:20px; height:20px; flex-shrink:0; accent-color:var(--terra); }
+  button, .btn { font:inherit; font-weight:600; font-size:16px; border:0; border-radius:12px; padding:15px; background:var(--terra); color:var(--cream); text-align:center; text-decoration:none; display:block; cursor:pointer; width:100%; }
+  button:disabled { opacity:.6; }
+  .btn.ghost { background:transparent; color:var(--terra); border:1.5px solid var(--terra); }
+  .btn.wallet { background:#000; color:#fff; }
+  .err { background:#FBE3DC; color:#7A2A14; border-radius:10px; padding:14px; font-size:15px; }
+  .ok { background:#E6F0E0; color:#2D4A22; border-radius:10px; padding:12px; font-size:14px; }
+  .scratch { position:relative; width:100%; height:200px; border-radius:18px; border:2px dashed #C9A27E; background:#FFF9F0; display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; }
+  .scratch canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  .prize { font-family:'Playfair Display',serif; font-size:28px; font-weight:700; color:var(--terra); }
+  .toast { position:fixed; left:12px; right:12px; top:12px; z-index:50; background:#7A2A14; color:#fff; border-radius:12px; padding:14px 16px; font-size:15px; box-shadow:0 8px 24px rgba(0,0,0,.25); display:flex; gap:12px; align-items:flex-start; }
+  .toast span { flex:1; }
+  .toast button { width:auto; background:transparent; padding:0; font-size:15px; text-decoration:underline; }
+  .hidden { display:none !important; }
+  .spinner { text-align:center; padding:60px 0; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="wordmark-terra.png" alt="Nonna Trattoria" onerror="this.parentNode.innerHTML='<h1>Nonna</h1>'"></div>
+
+  <div class="spinner" id="loading">Un instant…</div>
+
+  <div id="v-error" class="hidden"><div class="err" id="errmsg"></div></div>
+
+  <div id="v-signup" class="hidden" style="display:flex;flex-direction:column;gap:16px">
+    <h1>Benvenuto chez Nonna !</h1>
+    <p class="muted">Crée ta carte de fidélité en 20 secondes : 1 pizza = 1 point, 10 points = une pizza offerte. Et un ticket à gratter t'attend tout de suite.</p>
+    <form id="f" novalidate>
+      <label class="field">Prénom<input type="text" id="prenom" autocomplete="given-name" maxlength="40"></label>
+      <label class="field">Téléphone<input type="tel" id="tel" autocomplete="tel" placeholder="06 12 34 56 78"></label>
+      <div class="field">
+        <span id="dob-lbl">Anniversaire (jour / mois)</span>
+        <div class="dob" role="group" aria-labelledby="dob-lbl">
+          <input type="tel" id="jj" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="JJ" aria-label="Jour">
+          <span aria-hidden="true">/</span>
+          <input type="tel" id="mm" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="MM" aria-label="Mois">
+        </div>
+      </div>
+      <div class="field">
+        <span>Tu aimes… (pour recevoir les bons plans qui te concernent)</span>
+        <div class="tags" id="tags"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="consent"><span>J'accepte de recevoir les avantages et les offres de ma carte Nonna (notifications ou WhatsApp). Je peux me désinscrire à tout moment en envoyant STOP au <span class="restel">06 64 34 85 44</span>.</span></label>
+      <button type="submit" id="fbtn">Créer ma carte</button>
+    </form>
+    <p class="muted" style="font-size:12px">Tes données servent uniquement à ta carte Nonna Trattoria et ne sont jamais revendues.</p>
+  </div>
+
+  <div id="v-ticket" class="hidden" style="display:flex;flex-direction:column;gap:16px;text-align:center">
+    <h1 id="t-title">Benvenuto !</h1>
+    <p class="muted">Ta carte est créée et ton point est validé. Gratte ton ticket de bienvenue :</p>
+    <div class="scratch"><div><div class="lbl" style="color:var(--terra)">Tu as gagné</div><div class="prize" id="t-prize"></div><div class="muted" id="t-exp" style="font-size:13px"></div></div><canvas id="cv"></canvas></div>
+    <button type="button" id="t-next">Voir ma carte</button>
+  </div>
+
+  <div id="v-card" class="hidden" style="display:flex;flex-direction:column;gap:16px">
+    <div class="ok hidden" id="banner"></div>
+    <div class="card">
+      <div class="row">
+        <img class="wordmark" src="wordmark.png" alt="Nonna Trattoria">
+        <div style="text-align:right"><div class="lbl">Pizzas</div><div class="big"><span id="c-pts">0</span><span style="font-size:18px;color:var(--soft)"> / <span id="c-seuil">10</span></span></div></div>
+      </div>
+      <div class="stamps" id="c-stamps"></div>
+      <p id="c-msg" style="font-size:14px"></p>
+      <div class="row" style="border-top:1px solid rgba(246,238,223,.22);padding-top:14px">
+        <div><div class="lbl">Membre</div><div style="font-weight:600" id="c-nom"></div></div>
+        <div style="text-align:right"><div class="lbl">Points valables jusqu'au</div><div style="font-weight:600" id="c-exp">—</div></div>
+      </div>
+      <div id="c-gifts" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div class="gift" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px">N° de carte à montrer en caisse</span><b id="c-id"></b></div>
+    </div>
+    <a class="btn wallet hidden" id="c-wallet" href="#">Ajouter à Google Wallet</a>
+    <div class="panel hidden" id="c-ios">
+      <b>Garde ta carte sur ton iPhone</b>
+      <p class="muted">Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil ». Ta carte Nonna s'ouvrira comme une appli.</p>
+    </div>
+    <p class="muted" style="font-size:13px;text-align:center">1 pizza achetée = 1 point. Scanne le QR code reçu à la caisse ou collé sur ta boîte livrée. Pizza offerte sur place ou à emporter.<br>Commander en direct : <span class="restel">06 64 34 85 44</span></p>
+  </div>
+</main>
+<div class="toast hidden" id="toast" role="alert"><span id="toast-msg"></span><button type="button" id="toast-ok">OK</button></div>
+
+<script>
+  var API = 'https://script.google.com/macros/s/AKfycbyMF7qCo6nvfmrT-R9RmoeZlo_KMCvJK8il8AZOCoSJODxpHIgvAKK03HFX21a-HlJDJA/exec';
+  var params = new URLSearchParams(location.search);
+  var CODE = (params.get('code') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  var ID = (params.get('id') || '').replace(/[^A-Z0-9-]/g, '');
+  var K = (params.get('k') || '').replace(/[^A-Za-z0-9]/g, '');
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  var DATA = null;
+  var store = { get: function(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } },
+                set: function(k,v){ try { localStorage.setItem(k, v); } catch(e){} } };
+  function $(id) { return document.getElementById(id); }
+
+  function api(action, args) {
+    return fetch(API, { method: 'POST', body: JSON.stringify({ action: action, args: args || [] }) })
+      .then(function(r){ return r.json(); })
+      .then(function(r){ if (!r.ok) throw new Error(r.error || 'Erreur'); return r.data; });
+  }
+  function show(id) { ['loading','v-error','v-signup','v-ticket','v-card'].forEach(function(x){ $(x).classList.toggle('hidden', x !== id); }); window.scrollTo(0, 0); }
+  function fail(e) { $('errmsg').textContent = String((e && e.message) || e).replace(/^Error:\s*/i, ''); show('v-error'); }
+  function toast(msg) { $('toast-msg').textContent = msg; $('toast').classList.remove('hidden'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+  function hideToast() { $('toast').classList.add('hidden'); }
+  $('toast-ok').addEventListener('click', hideToast);
+
+  function onlyDigits(el, next) { el.addEventListener('input', function(){ el.value = el.value.replace(/[^0-9]/g, '').slice(0, 2); if (next && el.value.length === 2) next.focus(); }); }
+  onlyDigits($('jj'), $('mm')); onlyDigits($('mm'), null);
+  $('mm').addEventListener('keydown', function(e){ if (e.key === 'Backspace' && !this.value) $('jj').focus(); });
+
+  function start() {
+    if (ID && K) { store.set('nonna_id', ID); store.set('nonna_k', K); history.replaceState(null, '', location.pathname); }
+    var id = store.get('nonna_id'), k = store.get('nonna_k');
+    if (CODE) {
+      if (id && k) return api('claim', [CODE, id, k]).then(function(d){ DATA = d; history.replaceState(null, '', location.pathname); afficherCarte('+' + d.gagne + ' point' + (d.gagne > 1 ? 's' : '') + ' ajouté' + (d.gagne > 1 ? 's' : '') + ' !'); }).catch(fail);
+      return Promise.all([api('checkCode', [CODE]), api('config')]).then(function(res){
+        if (!res[0].ok) return fail(res[0].msg);
+        var box = $('tags'); box.innerHTML = '';
+        (res[1].tags || []).forEach(function(t){
+          var l = document.createElement('label'); l.className = 'tag';
+          var c = document.createElement('input'); c.type = 'checkbox'; c.value = t; c.name = 'tags';
+          l.appendChild(c); l.appendChild(document.createTextNode(' ' + t)); box.appendChild(l);
+        });
+        show('v-signup');
+      }).catch(fail);
+    }
+    if (id && k) return api('carte', [id, k]).then(function(d){ DATA = d; afficherCarte(); }).catch(fail);
+    fail('Scanne un QR code Nonna (à la caisse ou sur ta boîte de pizza) pour créer ta carte.');
+  }
+
+  $('f').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var btn = $('fbtn');
+    var tags = Array.prototype.slice.call(document.querySelectorAll('input[name=tags]:checked')).map(function(x){ return x.value; });
+    var prenom = $('prenom').value.trim(), jj = $('jj').value, mm = $('mm').value, anniv = '';
+    var tel = $('tel').value.replace(/[^0-9+]/g, '').replace(/^\+212/, '0').replace(/^00212/, '0');
+    if (!prenom) return toast('Indique ton prénom.');
+    if (!/^0[5-7][0-9]{8}$/.test(tel)) return toast('Numéro de téléphone invalide. Exemple : 06 12 34 56 78');
+    if (jj || mm) {
+      var d = parseInt(jj, 10), mo = parseInt(mm, 10);
+      if (!(d >= 1 && d <= 31 && mo >= 1 && mo <= 12)) return toast('Date d\'anniversaire invalide. Exemple : 14 / 03');
+      anniv = (d < 10 ? '0' : '') + d + '/' + (mo < 10 ? '0' : '') + mo;
+    }
+    if (!$('consent').checked) return toast('Pour créer ta carte, coche la case d\'accord (tu pourras te désinscrire à tout moment).');
+    var form = { prenom: prenom, tel: tel, anniv: anniv, tags: tags, consent: true,
+                 device: isIOS ? 'iPhone' : (/Android/.test(navigator.userAgent) ? 'Android' : 'Autre') };
+    btn.disabled = true; btn.textContent = 'Création…'; hideToast();
+    api('register', [form, CODE]).then(function(d){
+      if (d.id) store.set('nonna_id', d.id); if (d.token) store.set('nonna_k', d.token);
+      DATA = d; history.replaceState(null, '', location.pathname);
+      if (d.ticket) {
+        $('t-title').textContent = 'Benvenuto ' + d.prenom + ' !';
+        $('t-prize').textContent = d.ticket.lot;
+        $('t-exp').textContent = 'Valable jusqu\'au ' + d.ticket.expire + ', sur place ou à emporter';
+        show('v-ticket'); initScratch();
+      } else afficherCarte(d.recupere ? 'Ta carte est récupérée sur ce téléphone.' : '');
+    }).catch(function(e){ btn.disabled = false; btn.textContent = 'Créer ma carte'; toast(String(e.message || e)); });
+  });
+  $('t-next').addEventListener('click', function(){ afficherCarte(); });
+
+  function afficherCarte(msg) {
+    var d = DATA; if (!d) return;
+    $('c-pts').textContent = d.points; $('c-seuil').textContent = d.seuil;
+    $('c-nom').textContent = d.prenom; $('c-exp').textContent = d.expire || '—'; $('c-id').textContent = d.id;
+    var s = $('c-stamps'); s.innerHTML = '';
+    for (var i = 0; i < d.seuil; i++) {
+      var el = document.createElement('div'); el.className = 'stamp' + (i < d.points ? ' on' : '');
+      el.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (i < d.points ? '#A9492A' : 'rgba(246,238,223,.5)') + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.5 6.5a14 14 0 0 1 17 0Z"/><path d="M5.2 9.2a11 11 0 0 1 13.6 0"/><circle cx="10" cy="12" r="1"/><circle cx="14" cy="11.5" r="1"/><circle cx="12" cy="15.5" r="1"/></svg>';
+      s.appendChild(el);
+    }
+    var left = d.seuil - d.points;
+    $('c-msg').textContent = d.cadeauGagne ? 'Bravo ! Ta pizza offerte t\'attend, n\'importe laquelle de la carte.'
+      : 'Plus que ' + left + ' pizza' + (left > 1 ? 's' : '') + ' et la prochaine est pour nous.';
+    var g = $('c-gifts'); g.innerHTML = '';
+    (d.cadeaux || []).forEach(function(c){
+      var el = document.createElement('div'); el.className = 'gift';
+      var b = document.createElement('b'); b.textContent = c.lot;
+      var sm = document.createElement('div'); sm.className = 'muted'; sm.style.fontSize = '12px'; sm.textContent = c.origine + ' · valable jusqu\'au ' + c.expire;
+      el.appendChild(b); el.appendChild(sm); g.appendChild(el);
+    });
+    var w = $('c-wallet');
+    if (d.walletUrl && !isIOS) { w.href = d.walletUrl; w.classList.remove('hidden'); } else w.classList.add('hidden');
+    $('c-ios').classList.toggle('hidden', !isIOS);
+    var b = $('banner'); if (msg) { b.textContent = msg; b.classList.remove('hidden'); } else b.classList.add('hidden');
+    show('v-card');
+  }
+
+  function initScratch() {
+    var cv = $('cv'), r = cv.getBoundingClientRect();
+    cv.width = r.width; cv.height = r.height;
+    var ctx = cv.getContext('2d');
+    for (var x = -r.height; x < r.width; x += 20) { ctx.fillStyle = (x / 20) % 2 ? '#A8927B' : '#B9A48E'; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 10, 0); ctx.lineTo(x + 10 + r.height, r.height); ctx.lineTo(x + r.height, r.height); ctx.fill(); }
+    ctx.fillStyle = '#FFF9F0'; ctx.font = '600 18px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Gratte ici avec ton doigt', r.width / 2, r.height / 2 + 6);
+    ctx.globalCompositeOperation = 'destination-out';
+    var down = false, n = 0;
+    function draw(e) { if (!down) return; e.preventDefault(); var b = cv.getBoundingClientRect(); ctx.beginPath(); ctx.arc(e.clientX - b.left, e.clientY - b.top, 22, 0, Math.PI * 2); ctx.fill();
+      if (++n > 40) { cv.style.transition = 'opacity .5s'; cv.style.opacity = 0; cv.style.pointerEvents = 'none'; } }
+    cv.addEventListener('pointerdown', function(e){ down = true; draw(e); });
+    cv.addEventListener('pointermove', draw);
+    window.addEventListener('pointerup', function(){ down = false; });
+  }
+
+  start();
+</script>
+</body>
+</html>

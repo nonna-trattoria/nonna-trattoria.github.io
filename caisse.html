@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caisse — Nonna Fidélité</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#A9492A">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root { --terra:#A9492A; --cream:#F6EEDF; --ink:#3A2418; --muted:#6B5646; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#EDE6DA; font-family:Inter,system-ui,sans-serif; color:var(--ink); }
+  main { max-width:520px; margin:0 auto; padding:20px 16px 40px; display:flex; flex-direction:column; gap:16px; }
+  h1 { margin:0; font-size:22px; }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .tab { padding:14px; border-radius:12px; border:1.5px solid var(--terra); background:transparent; color:var(--terra); font:inherit; font-weight:600; font-size:16px; }
+  .tab.on { background:var(--terra); color:var(--cream); }
+  .panel { background:#FFF9F0; border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:14px; }
+  .nums { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+  .num { padding:16px 0; font-size:22px; font-weight:700; border-radius:12px; border:1.5px solid #D8C6B2; background:#fff; color:var(--ink); }
+  button.main { font:inherit; font-weight:600; font-size:17px; border:0; border-radius:12px; padding:16px; background:var(--terra); color:var(--cream); }
+  button.ghost { font:inherit; font-weight:600; border-radius:12px; padding:12px; background:transparent; border:1.5px solid var(--terra); color:var(--terra); }
+  input { font:inherit; font-size:17px; padding:14px; border:1.5px solid #D8C6B2; border-radius:10px; }
+  #qr { align-self:center; background:#fff; padding:14px; border-radius:14px; }
+  .big { font-size:20px; font-weight:700; text-align:center; }
+  .muted { color:var(--muted); font-size:14px; text-align:center; }
+  .gift { display:flex; justify-content:space-between; align-items:center; gap:10px; border:1.5px solid #E4D5C3; border-radius:12px; padding:12px; }
+  .toast { position:fixed; left:12px; right:12px; top:12px; z-index:50; border-radius:12px; padding:14px 16px; font-size:15px; box-shadow:0 8px 24px rgba(0,0,0,.25); color:#fff; }
+  .toast.err { background:#7A2A14; } .toast.ok { background:#2D4A22; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Nonna Fidélité · Caisse</h1>
+
+  <div class="panel" id="v-pin">
+    <b>Code PIN de la caisse</b>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="off">
+    <button class="main" id="pin-ok">Valider</button>
+  </div>
+
+  <div id="v-app" class="hidden" style="display:flex;flex-direction:column;gap:16px">
+    <div class="tabs">
+      <button class="tab on" id="t1">Nouvelle commande</button>
+      <button class="tab" id="t2">Client / cadeau</button>
+    </div>
+
+    <div class="panel" id="p1">
+      <b>Combien de pizzas dans la commande ?</b>
+      <div class="nums" id="nums"></div>
+      <div id="qrbox" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+        <div id="qr"></div>
+        <div class="big" id="qrlbl"></div>
+        <div class="muted" id="qrtimer">Le client scanne ce QR avec l'appareil photo de son téléphone.</div>
+        <button class="ghost" id="qr-done">Terminé</button>
+      </div>
+    </div>
+
+    <div class="panel hidden" id="p2">
+      <b>N° de carte (NT-…) ou téléphone du client</b>
+      <input id="q" placeholder="NT-ABCDE ou 06…">
+      <button class="main" id="search">Chercher</button>
+      <div id="res"></div>
+    </div>
+  </div>
+</main>
+<div class="toast hidden" id="toast" role="alert"></div>
+<script>
+  var API = 'https://script.google.com/macros/s/AKfycbyMF7qCo6nvfmrT-R9RmoeZlo_KMCvJK8il8AZOCoSJODxpHIgvAKK03HFX21a-HlJDJA/exec';
+  var PIN = ''; try { PIN = localStorage.getItem('nonna_pin') || ''; } catch(e) {}
+  function $(id) { return document.getElementById(id); }
+  var tt = null;
+  function note(txt, ok) { var m = $('toast'); m.className = 'toast ' + (ok ? 'ok' : 'err'); m.textContent = txt; clearTimeout(tt); tt = setTimeout(function(){ m.className = 'toast hidden'; }, 5000); }
+  function api(action, args) {
+    return fetch(API, { method: 'POST', body: JSON.stringify({ action: action, args: [PIN].concat(args || []) }) })
+      .then(function(r){ return r.json(); })
+      .then(function(r){ if (!r.ok) throw new Error(r.error || 'Erreur'); return r.data; })
+      .catch(function(e){ note(e.message); if (/PIN/.test(e.message)) { PIN = ''; try { localStorage.removeItem('nonna_pin'); } catch(x){} boot(); } throw e; });
+  }
+  function boot() { $('v-pin').classList.toggle('hidden', !!PIN); $('v-app').classList.toggle('hidden', !PIN); }
+  $('pin-ok').onclick = function(){ PIN = $('pin').value.trim(); try { localStorage.setItem('nonna_pin', PIN); } catch(e) {} boot(); };
+  function tab(n) { [1,2].forEach(function(i){ $('t'+i).classList.toggle('on', i===n); $('p'+i).classList.toggle('hidden', i!==n); }); }
+  $('t1').onclick = function(){ tab(1); }; $('t2').onclick = function(){ tab(2); };
+
+  for (var i = 1; i <= 10; i++) (function(n){ var b = document.createElement('button'); b.className = 'num'; b.textContent = n; b.onclick = function(){ creerQr(n); }; $('nums').appendChild(b); })(i);
+
+  var timer = null;
+  function creerQr(n) {
+    api('caisseCode', [n]).then(function(r){
+      $('qr').innerHTML = ''; new QRCode($('qr'), { text: r.url, width: 240, height: 240, colorDark: '#2B1A11', colorLight: '#ffffff' });
+      $('qrlbl').textContent = r.points + ' pizza' + (r.points > 1 ? 's' : '') + ' = ' + r.points + ' point' + (r.points > 1 ? 's' : '');
+      $('nums').classList.add('hidden'); $('qrbox').classList.remove('hidden');
+      var t = 30 * 60; clearInterval(timer);
+      timer = setInterval(function(){ t--; $('qrtimer').textContent = 'Valable encore ' + Math.ceil(t/60) + ' min. Le client scanne avec son appareil photo.'; if (t <= 0) resetQr(); }, 1000);
+    }).catch(function(){});
+  }
+  function resetQr() { clearInterval(timer); $('qrbox').classList.add('hidden'); $('nums').classList.remove('hidden'); $('qr').innerHTML = ''; }
+  $('qr-done').onclick = resetQr;
+
+  function chercher() {
+    api('caisseClient', [$('q').value]).then(function(c){
+      var res = $('res'); res.innerHTML = '';
+      var h = document.createElement('div'); h.className = 'big'; h.textContent = c.prenom + ' · ' + c.points + ' / ' + c.seuil + ' pizzas'; res.appendChild(h);
+      if (!c.cadeaux.length) { var p = document.createElement('div'); p.className = 'muted'; p.textContent = 'Aucun cadeau disponible.'; res.appendChild(p); }
+      c.cadeaux.forEach(function(g){
+        var row = document.createElement('div'); row.className = 'gift';
+        var t = document.createElement('div');
+        var b1 = document.createElement('b'); b1.textContent = g.lot;
+        var sm = document.createElement('div'); sm.className = 'muted'; sm.style.textAlign = 'left'; sm.style.fontSize = '12px'; sm.textContent = g.origine + ' · jusqu\'au ' + g.expire;
+        t.appendChild(b1); t.appendChild(sm);
+        var b = document.createElement('button'); b.className = 'main'; b.style.padding = '10px 14px'; b.textContent = 'Utiliser';
+        b.onclick = function(){ if (confirm('Offrir « ' + g.lot + ' » à ' + c.prenom + ' ?')) api('caisseUtiliser', [g.id]).then(function(){ note('Cadeau utilisé : ' + g.lot, true); chercher(); }).catch(function(){}); };
+        row.appendChild(t); row.appendChild(b); res.appendChild(row);
+      });
+      var add = document.createElement('button'); add.className = 'ghost'; add.style.marginTop = '8px'; add.textContent = '+1 point à la main (oubli de scan)';
+      add.onclick = function(){ if (confirm('Ajouter 1 point à ' + c.prenom + ' ?')) api('caisseAjouter', [c.id, 1]).then(function(){ note('Point ajouté.', true); chercher(); }).catch(function(){}); };
+      res.appendChild(add);
+    }).catch(function(){});
+  }
+  $('search').onclick = chercher;
+  boot();
+</script>
+</body>
+</html>
