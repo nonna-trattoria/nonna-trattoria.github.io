@@ -9,14 +9,15 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
   :root { --terra:#A9492A; --cream:#F6EEDF; --ink:#3A2418; --muted:#6B5646; }
   * { box-sizing:border-box; }
   body { margin:0; background:#EDE6DA; font-family:Inter,system-ui,sans-serif; color:var(--ink); }
   main { max-width:520px; margin:0 auto; padding:20px 16px 40px; display:flex; flex-direction:column; gap:16px; }
   h1 { margin:0; font-size:22px; }
-  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .tab { padding:14px; border-radius:12px; border:1.5px solid var(--terra); background:transparent; color:var(--terra); font:inherit; font-weight:600; font-size:16px; }
+  .tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tab { padding:12px 6px; border-radius:12px; border:1.5px solid var(--terra); background:transparent; color:var(--terra); font:inherit; font-weight:600; font-size:14px; }
   .tab.on { background:var(--terra); color:var(--cream); }
   .panel { background:#FFF9F0; border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:14px; }
   .nums { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
@@ -25,6 +26,7 @@
   button.ghost { font:inherit; font-weight:600; border-radius:12px; padding:12px; background:transparent; border:1.5px solid var(--terra); color:var(--terra); }
   input { font:inherit; font-size:17px; padding:14px; border:1.5px solid #D8C6B2; border-radius:10px; }
   #qr { align-self:center; background:#fff; padding:14px; border-radius:14px; }
+  #reader { width:100%; border-radius:14px; overflow:hidden; background:#000; }
   .big { font-size:20px; font-weight:700; text-align:center; }
   .muted { color:var(--muted); font-size:14px; text-align:center; }
   .gift { display:flex; justify-content:space-between; align-items:center; gap:10px; border:1.5px solid #E4D5C3; border-radius:12px; padding:12px; }
@@ -45,26 +47,37 @@
 
   <div id="v-app" class="hidden" style="display:flex;flex-direction:column;gap:16px">
     <div class="tabs">
-      <button class="tab on" id="t1">Nouvelle commande</button>
-      <button class="tab" id="t2">Client / cadeau</button>
+      <button class="tab on" id="t1">Scanner une carte</button>
+      <button class="tab" id="t2">Nouveau client</button>
+      <button class="tab" id="t3">Rechercher</button>
     </div>
 
     <div class="panel" id="p1">
-      <b>Combien de pizzas dans la commande ?</b>
+      <div id="scan-zone" style="display:flex;flex-direction:column;gap:10px">
+        <b>Scanne le QR de la carte du client</b>
+        <div id="reader"></div>
+        <button class="main" id="scan-start">Ouvrir la caméra</button>
+        <div class="muted">Le client montre sa carte Nonna (page web ou Google Wallet).</div>
+      </div>
+      <div id="client-zone" class="hidden" style="display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+
+    <div class="panel hidden" id="p2">
+      <b>Client sans carte : combien de pizzas ?</b>
+      <div class="muted" style="text-align:left">Le client scanne ce QR avec son téléphone, crée sa carte et reçoit ses points + son ticket à gratter.</div>
       <div class="nums" id="nums"></div>
       <div id="qrbox" class="hidden" style="display:flex;flex-direction:column;gap:10px">
         <div id="qr"></div>
         <div class="big" id="qrlbl"></div>
-        <div class="muted" id="qrtimer">Le client scanne ce QR avec l'appareil photo de son téléphone.</div>
+        <div class="muted" id="qrtimer"></div>
         <button class="ghost" id="qr-done">Terminé</button>
       </div>
     </div>
 
-    <div class="panel hidden" id="p2">
+    <div class="panel hidden" id="p3">
       <b>N° de carte (NT-…) ou téléphone du client</b>
       <input id="q" placeholder="NT-ABCDE ou 06…">
       <button class="main" id="search">Chercher</button>
-      <div id="res"></div>
     </div>
   </div>
 </main>
@@ -83,29 +96,38 @@
   }
   function boot() { $('v-pin').classList.toggle('hidden', !!PIN); $('v-app').classList.toggle('hidden', !PIN); }
   $('pin-ok').onclick = function(){ PIN = $('pin').value.trim(); try { localStorage.setItem('nonna_pin', PIN); } catch(e) {} boot(); };
-  function tab(n) { [1,2].forEach(function(i){ $('t'+i).classList.toggle('on', i===n); $('p'+i).classList.toggle('hidden', i!==n); }); }
-  $('t1').onclick = function(){ tab(1); }; $('t2').onclick = function(){ tab(2); };
+  function tab(n) { stopScan(); [1,2,3].forEach(function(i){ $('t'+i).classList.toggle('on', i===n); $('p'+i).classList.toggle('hidden', i!==n); }); if (n === 1) resetClient(); }
+  $('t1').onclick = function(){ tab(1); }; $('t2').onclick = function(){ tab(2); }; $('t3').onclick = function(){ tab(3); };
 
-  for (var i = 1; i <= 10; i++) (function(n){ var b = document.createElement('button'); b.className = 'num'; b.textContent = n; b.onclick = function(){ creerQr(n); }; $('nums').appendChild(b); })(i);
+  var scanner = null, scanning = false;
+  function stopScan() { if (scanner && scanning) { scanner.stop().catch(function(){}); } scanning = false; $('scan-start').classList.remove('hidden'); }
+  $('scan-start').onclick = function(){
+    if (!window.Html5Qrcode) return note('Le lecteur de QR ne s\'est pas chargé. Recharge la page.');
+    scanner = scanner || new Html5Qrcode('reader');
+    $('scan-start').classList.add('hidden');
+    scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, function(text){
+      var m = String(text).toUpperCase().match(/NT-[A-Z0-9]+/);
+      if (!m) return;
+      stopScan(); ouvrirClient(m[0]);
+    }).then(function(){ scanning = true; }).catch(function(){ $('scan-start').classList.remove('hidden'); note('Impossible d\'ouvrir la caméra. Autorise l\'accès à la caméra pour ce site.'); });
+  };
+  function resetClient() { $('client-zone').classList.add('hidden'); $('client-zone').innerHTML = ''; $('scan-zone').classList.remove('hidden'); }
 
-  var timer = null;
-  function creerQr(n) {
-    api('caisseCode', [n]).then(function(r){
-      $('qr').innerHTML = ''; new QRCode($('qr'), { text: r.url, width: 240, height: 240, colorDark: '#2B1A11', colorLight: '#ffffff' });
-      $('qrlbl').textContent = r.points + ' pizza' + (r.points > 1 ? 's' : '') + ' = ' + r.points + ' point' + (r.points > 1 ? 's' : '');
-      $('nums').classList.add('hidden'); $('qrbox').classList.remove('hidden');
-      var t = 30 * 60; clearInterval(timer);
-      timer = setInterval(function(){ t--; $('qrtimer').textContent = 'Valable encore ' + Math.ceil(t/60) + ' min. Le client scanne avec son appareil photo.'; if (t <= 0) resetQr(); }, 1000);
-    }).catch(function(){});
-  }
-  function resetQr() { clearInterval(timer); $('qrbox').classList.add('hidden'); $('nums').classList.remove('hidden'); $('qr').innerHTML = ''; }
-  $('qr-done').onclick = resetQr;
-
-  function chercher() {
-    api('caisseClient', [$('q').value]).then(function(c){
-      var res = $('res'); res.innerHTML = '';
-      var h = document.createElement('div'); h.className = 'big'; h.textContent = c.prenom + ' · ' + c.points + ' / ' + c.seuil + ' pizzas'; res.appendChild(h);
-      if (!c.cadeaux.length) { var p = document.createElement('div'); p.className = 'muted'; p.textContent = 'Aucun cadeau disponible.'; res.appendChild(p); }
+  function ouvrirClient(query) {
+    api('caisseClient', [query]).then(function(c){
+      tab(1); $('scan-zone').classList.add('hidden');
+      var z = $('client-zone'); z.innerHTML = ''; z.classList.remove('hidden');
+      var h = document.createElement('div'); h.className = 'big'; h.textContent = c.prenom + ' · ' + c.points + ' / ' + c.seuil + ' pizzas'; z.appendChild(h);
+      var l = document.createElement('b'); l.textContent = 'Pizzas dans cette commande :'; z.appendChild(l);
+      var grid = document.createElement('div'); grid.className = 'nums';
+      for (var i = 1; i <= 10; i++) (function(n){
+        var b = document.createElement('button'); b.className = 'num'; b.textContent = n;
+        b.onclick = function(){ if (confirm('Ajouter ' + n + ' point' + (n > 1 ? 's' : '') + ' à ' + c.prenom + ' ?')) api('caisseAjouter', [c.id, n]).then(function(gagne){ note('+' + n + ' point' + (n > 1 ? 's' : '') + ' pour ' + c.prenom + (gagne ? ' · Pizza offerte gagnée !' : ''), true); ouvrirClient(c.id); }).catch(function(){}); };
+        grid.appendChild(b);
+      })(i);
+      z.appendChild(grid);
+      var gt = document.createElement('b'); gt.textContent = 'Cadeaux disponibles'; z.appendChild(gt);
+      if (!c.cadeaux.length) { var p = document.createElement('div'); p.className = 'muted'; p.textContent = 'Aucun cadeau pour le moment.'; z.appendChild(p); }
       c.cadeaux.forEach(function(g){
         var row = document.createElement('div'); row.className = 'gift';
         var t = document.createElement('div');
@@ -113,15 +135,29 @@
         var sm = document.createElement('div'); sm.className = 'muted'; sm.style.textAlign = 'left'; sm.style.fontSize = '12px'; sm.textContent = g.origine + ' · jusqu\'au ' + g.expire;
         t.appendChild(b1); t.appendChild(sm);
         var b = document.createElement('button'); b.className = 'main'; b.style.padding = '10px 14px'; b.textContent = 'Utiliser';
-        b.onclick = function(){ if (confirm('Offrir « ' + g.lot + ' » à ' + c.prenom + ' ?')) api('caisseUtiliser', [g.id]).then(function(){ note('Cadeau utilisé : ' + g.lot, true); chercher(); }).catch(function(){}); };
-        row.appendChild(t); row.appendChild(b); res.appendChild(row);
+        b.onclick = function(){ if (confirm('Offrir « ' + g.lot + ' » à ' + c.prenom + ' ?')) api('caisseUtiliser', [g.id]).then(function(){ note('Cadeau utilisé : ' + g.lot, true); ouvrirClient(c.id); }).catch(function(){}); };
+        row.appendChild(t); row.appendChild(b); z.appendChild(row);
       });
-      var add = document.createElement('button'); add.className = 'ghost'; add.style.marginTop = '8px'; add.textContent = '+1 point à la main (oubli de scan)';
-      add.onclick = function(){ if (confirm('Ajouter 1 point à ' + c.prenom + ' ?')) api('caisseAjouter', [c.id, 1]).then(function(){ note('Point ajouté.', true); chercher(); }).catch(function(){}); };
-      res.appendChild(add);
+      var fin = document.createElement('button'); fin.className = 'ghost'; fin.textContent = 'Client suivant'; fin.onclick = resetClient; z.appendChild(fin);
     }).catch(function(){});
   }
-  $('search').onclick = chercher;
+
+  for (var i = 1; i <= 10; i++) (function(n){ var b = document.createElement('button'); b.className = 'num'; b.textContent = n; b.onclick = function(){ creerQr(n); }; $('nums').appendChild(b); })(i);
+  var timer = null;
+  function creerQr(n) {
+    api('caisseCode', [n]).then(function(r){
+      $('qr').innerHTML = ''; new QRCode($('qr'), { text: r.url, width: 240, height: 240, colorDark: '#2B1A11', colorLight: '#ffffff' });
+      $('qrlbl').textContent = r.points + ' pizza' + (r.points > 1 ? 's' : '') + ' = ' + r.points + ' point' + (r.points > 1 ? 's' : '');
+      $('nums').classList.add('hidden'); $('qrbox').classList.remove('hidden');
+      var t = 30 * 60; clearInterval(timer);
+      $('qrtimer').textContent = 'Valable 30 min. Le client scanne avec l\'appareil photo de son téléphone.';
+      timer = setInterval(function(){ t--; $('qrtimer').textContent = 'Valable encore ' + Math.ceil(t/60) + ' min. Le client scanne avec l\'appareil photo de son téléphone.'; if (t <= 0) resetQr(); }, 1000);
+    }).catch(function(){});
+  }
+  function resetQr() { clearInterval(timer); $('qrbox').classList.add('hidden'); $('nums').classList.remove('hidden'); $('qr').innerHTML = ''; }
+  $('qr-done').onclick = resetQr;
+
+  $('search').onclick = function(){ var q = $('q').value.trim(); if (q) ouvrirClient(q); };
   boot();
 </script>
 </body>

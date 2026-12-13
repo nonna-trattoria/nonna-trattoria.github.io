@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#A9492A">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <meta name="apple-mobile-web-app-title" content="Nonna">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -137,14 +138,14 @@
         <div style="text-align:right"><div class="lbl">Points valables jusqu'au</div><div style="font-weight:600" id="c-exp">—</div></div>
       </div>
       <div id="c-gifts" style="display:flex;flex-direction:column;gap:8px"></div>
-      <div class="gift" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px">N° de carte à montrer en caisse</span><b id="c-id"></b></div>
+      <div class="gift" style="display:flex;gap:14px;align-items:center"><div id="c-qr" style="background:#fff;padding:6px;border-radius:8px;flex-shrink:0;line-height:0"></div><div><div style="font-size:14px;font-weight:600">À faire scanner en caisse</div><div class="muted" style="font-size:12px">Sur place ou à emporter · N° <b id="c-id"></b></div></div></div>
     </div>
     <a class="btn wallet hidden" id="c-wallet" href="#">Ajouter à Google Wallet</a>
     <div class="panel hidden" id="c-ios">
       <b>Garde ta carte sur ton iPhone</b>
       <p class="muted">Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil ». Ta carte Nonna s'ouvrira comme une appli.</p>
     </div>
-    <p class="muted" style="font-size:13px;text-align:center">1 pizza achetée = 1 point. Scanne le QR code reçu à la caisse ou collé sur ta boîte livrée. Pizza offerte sur place ou à emporter.<br>Commander en direct : <span class="restel">06 64 34 85 44</span></p>
+    <p class="muted" style="font-size:13px;text-align:center">1 pizza achetée = 1 point. Sur place ou à emporter : montre ta carte en caisse. En livraison : scanne le QR collé sur ta boîte. Pizza offerte sur place ou à emporter.<br>Commander en direct : <span class="restel">06 64 34 85 44</span></p>
   </div>
 </main>
 <div class="toast hidden" id="toast" role="alert"><span id="toast-msg"></span><button type="button" id="toast-ok">OK</button></div>
@@ -240,6 +241,7 @@
     var d = DATA; if (!d) return;
     $('c-pts').textContent = d.points; $('c-seuil').textContent = d.seuil;
     $('c-nom').textContent = d.prenom; $('c-exp').textContent = d.expire || '—'; $('c-id').textContent = d.id;
+    $('c-qr').innerHTML = ''; if (window.QRCode) new QRCode($('c-qr'), { text: d.id, width: 84, height: 84, colorDark: '#2B1A11', colorLight: '#ffffff' });
     var s = $('c-stamps'); s.innerHTML = '';
     for (var i = 0; i < d.seuil; i++) {
       var el = document.createElement('div'); el.className = 'stamp' + (i < d.points ? ' on' : '');
@@ -267,6 +269,7 @@
     var cv = $('cv'), r = cv.getBoundingClientRect();
     cv.width = r.width; cv.height = r.height;
     var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#B9A48E'; ctx.fillRect(0, 0, r.width, r.height);
     for (var x = -r.height; x < r.width; x += 20) { ctx.fillStyle = (x / 20) % 2 ? '#A8927B' : '#B9A48E'; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 10, 0); ctx.lineTo(x + 10 + r.height, r.height); ctx.lineTo(x + r.height, r.height); ctx.fill(); }
     ctx.fillStyle = '#FFF9F0'; ctx.font = '600 18px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Gratte ici avec ton doigt', r.width / 2, r.height / 2 + 6);
     ctx.globalCompositeOperation = 'destination-out';
