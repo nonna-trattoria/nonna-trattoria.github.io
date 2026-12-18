@@ -32,6 +32,16 @@
   .gift { display:flex; justify-content:space-between; align-items:center; gap:10px; border:1.5px solid #E4D5C3; border-radius:12px; padding:12px; }
   .toast { position:fixed; left:12px; right:12px; top:12px; z-index:50; border-radius:12px; padding:14px 16px; font-size:15px; box-shadow:0 8px 24px rgba(0,0,0,.25); color:#fff; }
   .toast.err { background:#7A2A14; } .toast.ok { background:#2D4A22; }
+  .ov { position:fixed; inset:0; z-index:40; background:rgba(40,20,10,.94); color:var(--cream); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:20px; text-align:center; }
+  .ov h2 { margin:0; font-size:24px; }
+  #wheelwrap { position:relative; width:min(86vw,380px); aspect-ratio:1; }
+  #wheel { width:100%; height:100%; transition:transform 5s cubic-bezier(.17,.67,.12,1); }
+  #wheel svg { width:100%; height:100%; display:block; }
+  #pointer { position:absolute; top:-8px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:17px solid transparent; border-right:17px solid transparent; border-top:32px solid #fff; filter:drop-shadow(0 2px 3px rgba(0,0,0,.5)); z-index:2; }
+  #ov-res { font-size:22px; font-weight:700; min-height:30px; }
+  .ov button { min-width:220px; }
+  button.roue { font:inherit; font-weight:700; font-size:17px; border:0; border-radius:12px; padding:16px; background:#C8913A; color:#fff; }
+  button.roue:disabled { background:#D8C6B2; color:#6B5646; }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -81,6 +91,14 @@
     </div>
   </div>
 </main>
+<div class="ov hidden" id="ov">
+  <h2>🎡 Roue de la fortune</h2>
+  <div id="ov-who" class="muted" style="color:#EAD9BF"></div>
+  <div id="wheelwrap"><div id="pointer"></div><div id="wheel"></div></div>
+  <div id="ov-res"></div>
+  <button class="roue" id="ov-spin">Faire tourner</button>
+  <button class="ghost hidden" id="ov-close" style="color:var(--cream);border-color:var(--cream)">Fermer</button>
+</div>
 <div class="toast hidden" id="toast" role="alert"></div>
 <script>
   var API = 'https://script.google.com/macros/s/AKfycbyMF7qCo6nvfmrT-R9RmoeZlo_KMCvJK8il8AZOCoSJODxpHIgvAKK03HFX21a-HlJDJA/exec';
@@ -126,6 +144,13 @@
         grid.appendChild(b);
       })(i);
       z.appendChild(grid);
+      if (c.roue && c.roue.active) {
+        var rb = document.createElement('button'); rb.className = 'roue';
+        rb.textContent = c.roue.dejaJoue ? 'Roue déjà tournée aujourd\'hui' : '🎡 Faire tourner la roue de la fortune';
+        rb.disabled = !!c.roue.dejaJoue;
+        rb.onclick = function(){ ouvrirRoue(c); };
+        z.appendChild(rb);
+      }
       var gt = document.createElement('b'); gt.textContent = 'Cadeaux disponibles'; z.appendChild(gt);
       if (!c.cadeaux.length) { var p = document.createElement('div'); p.className = 'muted'; p.textContent = 'Aucun cadeau pour le moment.'; z.appendChild(p); }
       c.cadeaux.forEach(function(g){
@@ -140,6 +165,57 @@
       });
       var fin = document.createElement('button'); fin.className = 'ghost'; fin.textContent = 'Client suivant'; fin.onclick = resetClient; z.appendChild(fin);
     }).catch(function(){});
+  }
+
+  /* ---------- Roue de la fortune ---------- */
+  var rot = 0, roueLots = [];
+  function esc(s) { return String(s).replace(/[&<>"]/g, function(ch){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]; }); }
+  function lignes(t) {
+    var w = String(t).split(' '); if (w.length < 3 && t.length < 14) return [t];
+    var best = 1, diff = 1e9;
+    for (var i = 1; i < w.length; i++) { var a = w.slice(0, i).join(' ').length, b = w.slice(i).join(' ').length; if (Math.abs(a - b) < diff) { diff = Math.abs(a - b); best = i; } }
+    return [w.slice(0, best).join(' '), w.slice(best).join(' ')];
+  }
+  function dessinerRoue(lots) {
+    roueLots = lots.slice();
+    var n = lots.length, seg = 360 / n, cols = ['#A9492A', '#F6EEDF', '#C8693F', '#EAD9BF'];
+    var s = '<svg viewBox="-100 -100 200 200">';
+    for (var i = 0; i < n; i++) {
+      var a0 = (i * seg - seg / 2) * Math.PI / 180, a1 = (i * seg + seg / 2) * Math.PI / 180;
+      var x0 = 96 * Math.sin(a0), y0 = -96 * Math.cos(a0), x1 = 96 * Math.sin(a1), y1 = -96 * Math.cos(a1);
+      var col = cols[i % cols.length]; if (n % 2 === 1 && i === n - 1 && n > 1) col = '#8E3B21';
+      var txt = (col === '#F6EEDF' || col === '#EAD9BF') ? '#7A2A14' : '#F6EEDF';
+      s += '<path d="M0 0 L' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A96 96 0 ' + (seg > 180 ? 1 : 0) + ' 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' Z" fill="' + col + '" stroke="#fff" stroke-width="1.2"/>';
+      var L = lignes(lots[i]);
+      s += '<g transform="rotate(' + (i * seg - 90) + ')"><text x="58" y="' + (L.length > 1 ? -2 : 3) + '" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="700" font-size="8.5" fill="' + txt + '">';
+      L.forEach(function(l, j){ s += '<tspan x="58" dy="' + (j ? 10 : 0) + '">' + esc(l) + '</tspan>'; });
+      s += '</text></g>';
+    }
+    s += '<circle r="96" fill="none" stroke="#fff" stroke-width="3"/><circle r="16" fill="#fff"/><circle r="9" fill="#A9492A"/></svg>';
+    $('wheel').innerHTML = s;
+  }
+  function ouvrirRoue(c) {
+    dessinerRoue(c.roue.lots || []);
+    $('ov-who').textContent = c.prenom + ' fait tourner la roue (1 tour par jour)';
+    $('ov-res').textContent = ''; $('ov-spin').classList.remove('hidden'); $('ov-spin').disabled = false; $('ov-close').classList.add('hidden');
+    $('ov').classList.remove('hidden');
+    $('ov-spin').onclick = function(){
+      $('ov-spin').disabled = true; $('ov-res').textContent = '…';
+      api('caisseRoue', [c.id]).then(function(r){
+        if (JSON.stringify(r.lots) !== JSON.stringify(roueLots)) dessinerRoue(r.lots);
+        var n = r.lots.length, seg = 360 / n, jitter = (Math.random() - 0.5) * seg * 0.6;
+        var cible = 360 - (r.index * seg) + jitter;
+        rot = rot - (rot % 360) + 360 * 6 + cible;
+        $('ov-spin').classList.add('hidden'); $('ov-res').textContent = '';
+        $('wheel').style.transform = 'rotate(' + rot + 'deg)';
+        setTimeout(function(){
+          $('ov-res').textContent = '🎉 ' + c.prenom + ' gagne : ' + r.lot;
+          var p = document.createElement('div'); p.style.fontSize = '14px'; p.style.fontWeight = '400'; p.textContent = 'Ajouté sur sa carte · valable jusqu\'au ' + r.expire; $('ov-res').appendChild(p);
+          $('ov-close').classList.remove('hidden');
+        }, 5200);
+      }).catch(function(){ $('ov').classList.add('hidden'); });
+    };
+    $('ov-close').onclick = function(){ $('ov').classList.add('hidden'); ouvrirClient(c.id); };
   }
 
   for (var i = 1; i <= 10; i++) (function(n){ var b = document.createElement('button'); b.className = 'num'; b.textContent = n; b.onclick = function(){ creerQr(n); }; $('nums').appendChild(b); })(i);
