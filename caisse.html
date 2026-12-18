@@ -209,8 +209,11 @@
         $('ov-spin').classList.add('hidden'); $('ov-res').textContent = '';
         $('wheel').style.transform = 'rotate(' + rot + 'deg)';
         setTimeout(function(){
-          $('ov-res').textContent = '🎉 ' + c.prenom + ' gagne : ' + r.lot;
-          var p = document.createElement('div'); p.style.fontSize = '14px'; p.style.fontWeight = '400'; p.textContent = 'Ajouté sur sa carte · valable jusqu\'au ' + r.expire; $('ov-res').appendChild(p);
+          if (r.perdu) { $('ov-res').textContent = 'Pas de chance cette fois, ' + c.prenom + ' !'; }
+          else {
+            $('ov-res').textContent = '🎉 ' + c.prenom + ' gagne : ' + r.lot;
+            var p = document.createElement('div'); p.style.fontSize = '14px'; p.style.fontWeight = '400'; p.textContent = 'Ajouté sur sa carte · valable jusqu\'au ' + r.expire; $('ov-res').appendChild(p);
+          }
           $('ov-close').classList.remove('hidden');
         }, 5200);
       }).catch(function(){ $('ov').classList.add('hidden'); });
